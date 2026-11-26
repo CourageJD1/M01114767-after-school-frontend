@@ -214,10 +214,47 @@
                     }
                 },
 
-                submitOrder() {
-                    this.orderMessage = "Thank you " + this.order.name + ", your order has been submitted!";
-                    this.cart = [];
-                    this.order = { name: "", phone: "" };
+                async submitOrder() {
+                    // 1. Build the order from the cart
+                    const uniqueIds = [...new Set(this.cart)];   // each lesson id once
+                    const order = {
+                        name: this.order.name,
+                        phone: this.order.phone,
+                        lessonIDs: uniqueIds,
+                        numberOfSpaces: this.cart.length,
+                        spacesPerLesson: uniqueIds.map(id => ({ lessonId: id, spaces: this.countInCart(id) }))
+                    };
+
+                    try {
+                        // 2. POST the order to the server
+                        const response = await fetch(SERVER_URL + "/orders", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(order)
+                        });
+                        if (!response.ok) {
+                            throw new Error("The order was not saved");
+                        }
+
+                        // 3. PUT the new number of spaces for every lesson in the order.
+                        //    lesson.space was already lowered when the lesson was added to the cart.
+                        for (const id of uniqueIds) {
+                            const lesson = this.lessons.find(lesson => lesson._id === id);
+                            await fetch(SERVER_URL + "/lessons/" + id, {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ space: lesson.space })
+                            });
+                        }
+
+                        // 4. Confirm, empty the cart and the form, reload the lessons
+                        this.orderMessage = "Thank you " + this.order.name + ", your order has been submitted!";
+                        this.cart = [];
+                        this.order = { name: "", phone: "" };
+                        this.fetchLessons();
+                    } catch (error) {
+                        this.orderMessage = "Sorry, your order could not be sent. Please try again.";
+                    }
                 },
             },
         });
