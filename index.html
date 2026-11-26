@@ -28,6 +28,9 @@
         <main v-if="!showCart">
 
             <div class="controls">
+                <label>Search
+                    <input type="text" v-model="searchText" placeholder="Search lessons...">
+                </label>
                 <label>Sort by
                     <select v-model="sortAttribute">
                         <option value="topic">Subject</option>
@@ -45,6 +48,7 @@
             </div>
 
             <p class="message" v-if="lessons.length === 0">Loading lessons...</p>
+            <p class="message" v-else-if="sortedLessons.length === 0">No lessons match.</p>
 
             <!-- One card per lesson -->
             <div class="lesson-list">
@@ -121,6 +125,8 @@
                     sortOrder: "ascending",
                     order: { name: "", phone: "" },
                     orderMessage: "",
+                    searchText: "",
+                    searchIds: null,            // null = no search; otherwise the _ids that matched
                 };
             },
 
@@ -137,6 +143,10 @@
                 // The list the page actually shows: filtered, then sorted
                 sortedLessons() {
                     let list = [...this.lessons];   // a copy, so the original array is never re-ordered
+
+                    if (this.searchIds !== null) {
+                        list = list.filter(lesson => this.searchIds.includes(lesson._id));
+                    }
 
                     const attribute = this.sortAttribute;
                     list.sort((a, b) => {
@@ -163,6 +173,13 @@
 
                 canCheckout() {
                     return this.isNameValid && this.isPhoneValid && this.cart.length > 0;
+                },
+            },
+
+            watch: {
+                // Runs every time searchText changes, so the search happens as you type
+                searchText() {
+                    this.searchLessons();
                 },
             },
 
@@ -254,6 +271,23 @@
                         this.fetchLessons();
                     } catch (error) {
                         this.orderMessage = "Sorry, your order could not be sent. Please try again.";
+                    }
+                },
+
+                // Asks the server which lessons match the search text
+                async searchLessons() {
+                    const text = this.searchText;
+                    if (text.trim() === "") {
+                        this.searchIds = null;
+                        return;
+                    }
+                    const response = await fetch(SERVER_URL + "/search?q=" + encodeURIComponent(text));
+                    // If the server reports an error (e.g. the text is not a valid pattern), show no matches
+                    const results = response.ok ? await response.json() : [];
+
+                    // Ignore this answer if the user has typed something else while waiting
+                    if (text === this.searchText) {
+                        this.searchIds = results.map(lesson => lesson._id);
                     }
                 },
             },
