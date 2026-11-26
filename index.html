@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-    <script src="lessons.js"></script>
 </head>
 <body>
 
@@ -44,6 +43,8 @@
                     </select>
                 </label>
             </div>
+
+            <p class="message" v-if="lessons.length === 0">Loading lessons...</p>
 
             <!-- One card per lesson -->
             <div class="lesson-list">
@@ -106,11 +107,14 @@
     <script type="module">
         const { createApp } = Vue;
 
+        // Address of the Express server (localhost while it is being developed)
+        const SERVER_URL = "http://localhost:3000";
+
         const lessonApp = createApp({
             data() {
                 return {
                     sitename: "After-School Lessons",
-                    lessons: lessonsArray,      // the array in lessons.js
+                    lessons: [],                // filled from the server by fetchLessons()
                     cart: [],                   // lesson _id values, one entry per space
                     showCart: false,            // false = lessons page, true = cart page
                     sortAttribute: "topic",
@@ -162,9 +166,21 @@
                 },
             },
 
+            // Runs once, as soon as the app has been created
+            created() {
+                this.fetchLessons();
+            },
+
             methods: {
+                // GET all the lessons from the server
+                async fetchLessons() {
+                    const response = await fetch(SERVER_URL + "/lessons");
+                    this.lessons = await response.json();
+                },
+
+                // The image files are served by the Express server
                 imageUrl(lesson) {
-                    return "images/" + lesson.image;
+                    return SERVER_URL + "/images/" + lesson.image;
                 },
 
                 // One click puts one space in the cart and takes one from the lesson
