@@ -31,6 +31,14 @@
                 <label>Search
                     <input type="text" v-model="searchText" placeholder="Search lessons...">
                 </label>
+                <label>Teacher
+                    <select v-model="selectedTeacher">
+                        <option value="">All teachers</option>
+                        <option v-for="teacher in teachers" v-bind:key="teacher._id" v-bind:value="teacher._id">
+                            {{ teacher.firstName }} {{ teacher.lastName }}
+                        </option>
+                    </select>
+                </label>
                 <label>Sort by
                     <select v-model="sortAttribute">
                         <option value="topic">Subject</option>
@@ -46,6 +54,8 @@
                     </select>
                 </label>
             </div>
+
+            <p class="teacher-name" v-if="selectedTeacherName">Lessons taught by {{ selectedTeacherName }}</p>
 
             <p class="message" v-if="lessons.length === 0">Loading lessons...</p>
             <p class="message" v-else-if="sortedLessons.length === 0">No lessons match.</p>
@@ -127,6 +137,9 @@
                     orderMessage: "",
                     searchText: "",
                     searchIds: null,            // null = no search; otherwise the _ids that matched
+                    teachers: [],
+                    selectedTeacher: "",        // _id of the chosen teacher, "" = all teachers
+                    teacherIds: null,           // null = all teachers; otherwise that teacher's lesson _ids
                 };
             },
 
@@ -146,6 +159,9 @@
 
                     if (this.searchIds !== null) {
                         list = list.filter(lesson => this.searchIds.includes(lesson._id));
+                    }
+                    if (this.teacherIds !== null) {
+                        list = list.filter(lesson => this.teacherIds.includes(lesson._id));
                     }
 
                     const attribute = this.sortAttribute;
@@ -174,6 +190,12 @@
                 canCheckout() {
                     return this.isNameValid && this.isPhoneValid && this.cart.length > 0;
                 },
+
+                // Full name of the chosen teacher, or "" when showing all teachers
+                selectedTeacherName() {
+                    const teacher = this.teachers.find(teacher => teacher._id === this.selectedTeacher);
+                    return teacher ? teacher.firstName + " " + teacher.lastName : "";
+                },
             },
 
             watch: {
@@ -181,11 +203,17 @@
                 searchText() {
                     this.searchLessons();
                 },
+
+                // Runs every time a different teacher is picked
+                selectedTeacher() {
+                    this.fetchTeacherLessons();
+                },
             },
 
             // Runs once, as soon as the app has been created
             created() {
                 this.fetchLessons();
+                this.fetchTeachers();
             },
 
             methods: {
@@ -289,6 +317,22 @@
                     if (text === this.searchText) {
                         this.searchIds = results.map(lesson => lesson._id);
                     }
+                },
+
+                async fetchTeachers() {
+                    const response = await fetch(SERVER_URL + "/teachers");
+                    this.teachers = await response.json();
+                },
+
+                // Asks the server for the lessons of the chosen teacher
+                async fetchTeacherLessons() {
+                    if (this.selectedTeacher === "") {
+                        this.teacherIds = null;
+                        return;
+                    }
+                    const response = await fetch(SERVER_URL + "/teachers/" + this.selectedTeacher + "/lessons");
+                    const results = await response.json();
+                    this.teacherIds = results.map(lesson => lesson._id);
                 },
             },
         });

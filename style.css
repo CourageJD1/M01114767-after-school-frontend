@@ -206,3 +206,8 @@ input {
 .message {
     color: #52606d;
 }
+
+.teacher-name {
+    font-weight: 600;
+    color: #1d3557;
+}
